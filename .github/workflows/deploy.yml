@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '15 */6 * * *'
+    - cron: '37 15 * * *' # 00:37 KST daily; three-day forecasts
 permissions:
   contents: read
   pages: write
@@ -18,16 +18,15 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Fetch KHOA high-low tide forecasts
         id: khoa
-        continue-on-error: true
         env:
           KHOA_API_KEY: ${{ secrets.KHOA_API_KEY }}
-        run: timeout 105s python3 scripts/fetch_khoa_tides.py
+        run: timeout 35m python3 -u scripts/fetch_khoa_tides.py
       - name: Publish safe KHOA status
-        if: always()
         env:
           KHOA_OUTCOME: ${{ steps.khoa.outcome }}
         run: |
@@ -40,7 +39,7 @@ jobs:
               try:
                   j=json.loads(p.read_text())
                   count=len(j.get('stations',[]))
-                  valid=count>0
+                  valid=(count>0 and all(v>0 for v in list(j.get('coverage',{}).get('stationsByDate',{}).values())[:2]))
               except Exception: pass
           status={'state':'available' if valid else 'collection_failed',
                   'stations':count,
